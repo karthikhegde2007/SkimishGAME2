@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Skirmish</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<style>
+  html,body{margin:0; padding:0; overflow:hidden; background:#0a0d12; font-family:'Segoe UI',Arial,sans-serif; color:#fff; -webkit-user-select:none; user-select:none; touch-action:none;}
+  #gameCanvas{position:fixed; inset:0; display:block;}
+
+  /* ---- Lobby ---- */
+  #lobby{position:fixed; inset:0; background:radial-gradient(circle at 50% 30%, #1a2433, #05070a); display:flex; align-items:center; justify-content:center; z-index:50;}
+  .lobbyBox{background:rgba(20,26,34,0.9); border:1px solid rgba(255,255,255,0.08); border-radius:16px; padding:32px; width:320px; text-align:center; box-shadow:0 20px 60px rgba(0,0,0,0.5);}
+  .lobbyBox h1{font-size:26px; letter-spacing:2px; margin-bottom:4px; color:#ffce45;}
+  .lobbyBox p{font-size:12px; color:#8fa; opacity:0.7; margin-bottom:20px;}
+  .lobbyBox input{width:100%; box-sizing:border-box; padding:11px 13px; margin-bottom:12px; border-radius:8px; border:1px solid rgba(255,255,255,0.1); background:#0f151c; color:#fff; font-size:14px;}
+  .lobbyBox button{width:100%; padding:12px; border-radius:8px; border:none; background:#ffce45; color:#111; font-weight:700; font-size:14px; cursor:pointer; margin-top:4px;}
+  .lobbyBox button.secondary{background:#2a3644; color:#fff; margin-top:8px;}
+  #roomHint{font-size:11px; color:#889; margin-top:14px; line-height:1.5;}
+  #roomHint b{color:#ffce45;}
+
+  /* ---- HUD ---- */
+  #hud{position:fixed; inset:0; pointer-events:none; z-index:20; display:none;}
+  #crosshair{position:absolute; top:50%; left:50%; width:22px; height:22px; margin:-11px 0 0 -11px;}
+  #crosshair::before,#crosshair::after{content:''; position:absolute; background:#fff; opacity:0.85;}
+  #crosshair::before{left:50%; top:0; bottom:0; width:2px; margin-left:-1px;}
+  #crosshair::after{top:50%; left:0; right:0; height:2px; margin-top:-1px;}
+  #crosshair.hitmarker::before,#crosshair.hitmarker::after{background:#ff4a4a;}
+
+  #healthWrap{position:absolute; left:20px; bottom:20px; width:200px;}
+  #healthBar{height:14px; background:#1a2230; border-radius:8px; overflow:hidden; border:1px solid rgba(255,255,255,0.1);}
+  #healthFill{height:100%; width:100%; background:linear-gradient(90deg,#e4644a,#ffce45); transition:width .15s;}
+  #healthNum{font-size:11px; margin-top:4px; opacity:0.8;}
+
+  #ammoWrap{position:absolute; right:20px; bottom:20px; text-align:right; font-family:monospace;}
+  #ammoNum{font-size:28px; font-weight:700;}
+  #ammoSub{font-size:11px; opacity:0.6;}
+
+  #killfeed{position:absolute; top:16px; right:16px; width:240px; display:flex; flex-direction:column; gap:6px; align-items:flex-end;}
+  .killrow{background:rgba(10,13,18,0.7); padding:6px 10px; border-radius:6px; font-size:12px; opacity:0.95; animation:fadein .2s;}
+  @keyframes fadein{from{opacity:0; transform:translateY(-6px);} to{opacity:0.95; transform:translateY(0);}}
+
+  #scoreboard{position:absolute; top:16px; left:16px; font-size:11.5px; background:rgba(10,13,18,0.6); padding:7px 11px; border-radius:8px; white-space:nowrap;}
+  #roomLabel{position:absolute; top:16px; left:50%; transform:translateX(-50%); font-size:11px; background:rgba(10,13,18,0.6); padding:6px 12px; border-radius:8px; letter-spacing:1px; white-space:nowrap;}
+  #matchTimer{position:absolute; top:54px; left:50%; transform:translateX(-50%); font-size:20px; font-family:monospace; font-weight:700; background:rgba(10,13,18,0.55); padding:4px 14px; border-radius:8px;}
+  #matchTimer.low{color:#ff5a5a;}
+
+  @media (max-width:520px){
+    #scoreboard{font-size:10px; padding:5px 8px;}
+    #roomLabel{font-size:9.5px; padding:4px 8px; top:14px;}
+    #matchTimer{font-size:16px; top:46px; padding:3px 10px;}
+    #killfeed{width:170px; top:14px;}
+    .killrow{font-size:10.5px; padding:4px 8px;}
+  }
+
+  #results{position:fixed; inset:0; background:rgba(4,6,9,0.88); z-index:60; display:none; align-items:center; justify-content:center;}
+  #resultsBox{background:#141a22; border:1px solid rgba(255,255,255,0.1); border-radius:16px; padding:26px; width:340px; max-width:90vw;}
+  #resultsBox h2{font-size:20px; letter-spacing:2px; text-align:center; color:#ffce45; margin-bottom:4px;}
+  #resultsBox .winnerLine{text-align:center; font-size:13px; color:#8fe48a; margin-bottom:16px;}
+  .resultRow{display:flex; align-items:center; gap:8px; padding:8px 10px; border-radius:8px; margin-bottom:6px; font-size:12.5px; background:rgba(255,255,255,0.04);}
+  .resultRow.first{background:rgba(255,206,69,0.15); border:1px solid rgba(255,206,69,0.4);}
+  .resultRank{width:20px; font-weight:700; opacity:0.7;}
+  .resultName{flex:1; font-weight:600;}
+  .resultStats{font-family:monospace; font-size:11px; opacity:0.85; text-align:right;}
+  #resultsSub{text-align:center; font-size:11px; color:#889; margin-top:14px;}
+
+  #deathScreen{position:fixed; inset:0; background:rgba(120,10,10,0.28); display:none; align-items:center; justify-content:center; flex-direction:column; z-index:40;}
+  #deathScreen h2{font-size:34px; letter-spacing:3px; color:#ff5a5a;}
+  #deathScreen p{font-size:13px; opacity:0.8; margin-top:8px;}
+
+  /* ---- Mobile touch controls ---- */
+  #touchControls{position:fixed; inset:0; z-index:25; display:none;}
+  #joyZone{position:absolute; left:0; top:0; width:50%; height:100%; pointer-events:auto; touch-action:none;}
+  #joyBase{position:absolute; width:100px; height:100px; border-radius:50%; background:rgba(255,255,255,0.08); border:2px solid rgba(255,255,255,0.2); display:none;}
+  #joyStick{position:absolute; width:44px; height:44px; border-radius:50%; background:rgba(255,255,255,0.35); left:28px; top:28px;}
+  #lookZone{position:absolute; right:0; top:0; width:50%; height:100%; pointer-events:auto; touch-action:none;}
+  #shootBtn{position:absolute; right:26px; bottom:100px; width:78px; height:78px; border-radius:50%; background:rgba(228,74,74,0.75); border:3px solid rgba(255,255,255,0.4); pointer-events:auto; touch-action:none; display:flex; align-items:center; justify-content:center; font-size:12px; font-weight:700;}
+  #jumpBtn{position:absolute; right:118px; bottom:130px; width:56px; height:56px; border-radius:50%; background:rgba(255,255,255,0.18); border:2px solid rgba(255,255,255,0.3); pointer-events:auto; touch-action:none; display:flex; align-items:center; justify-content:center; font-size:11px;}
+
+  #clickToPlay{position:fixed; inset:0; z-index:30; display:none; align-items:center; justify-content:center; background:rgba(0,0,0,0.4); flex-direction:column; cursor:pointer;}
+  #clickToPlay div{font-size:15px; background:rgba(10,13,18,0.8); padding:14px 22px; border-radius:10px;}
+
+  #chatBox{position:absolute; left:16px; bottom:60px; width:280px; max-height:120px; overflow-y:auto; font-size:11.5px; display:flex; flex-direction:column; gap:3px;}
+  .chatline{background:rgba(10,13,18,0.55); padding:3px 8px; border-radius:5px; width:fit-content;}
+</style>
+</head>
+<body>
+
+<canvas id="gameCanvas"></canvas>
+
+<div id="lobby">
+  <div class="lobbyBox">
+    <h1>🔫 SKIRMISH</h1>
+    <p>low-poly online shooter — prototype</p>
+    <input id="nameInput" placeholder="Your name" maxlength="16">
+    <div style="font-size:10.5px; color:#667; margin:-6px 0 12px; text-align:center;">Created by Karthik Hegde</div>
+    <input id="roomInput" placeholder="Room code (share with friends)" maxlength="12" style="text-transform:uppercase;">
+    <div style="text-align:left; margin:4px 0 14px;">
+      <label style="font-size:11px; color:#9ab;">Battle length (only matters if you're creating the room)</label>
+      <select id="timeInput" style="width:100%; box-sizing:border-box; padding:10px; margin-top:5px; border-radius:8px; border:1px solid rgba(255,255,255,0.1); background:#0f151c; color:#fff; font-size:13px;">
+        <option value="2">2 minutes</option>
+        <option value="5" selected>5 minutes</option>
+        <option value="10">10 minutes</option>
+        <option value="15">15 minutes</option>
+        <option value="0">Unlimited</option>
+      </select>
+    </div>
+    <div style="text-align:left; margin:4px 0 14px;">
+      <label style="font-size:11px; color:#9ab; display:flex; justify-content:space-between;">
+        <span>Look sensitivity</span><span id="sensLabel">5</span>
+      </label>
+      <input id="sensInput" type="range" min="1" max="10" value="5" style="width:100%; margin-top:4px;">
+    </div>
+    <button onclick="startGame()">Join / Create Room</button>
+    <div id="roomHint">Everyone who enters the <b>same room code</b> plays together — share it with friends at school. Leave it blank to get a random one.</div>
+  </div>
+</div>
+
+<div id="clickToPlay"><div>Click to enable mouse look</div></div>
+
+<div id="hud">
+  <div id="crosshair"></div>
+  <div id="healthWrap"><div id="healthBar"><div id="healthFill"></div></div><div id="healthNum">100 HP</div></div>
+  <div id="ammoWrap"><div id="ammoNum">∞</div><div id="ammoSub">unlimited ammo</div></div>
+  <div id="killfeed"></div>
+  <div id="scoreboard">Kills: <span id="killCount">0</span> · Deaths: <span id="deathCount">0</span> · Players: <span id="playerCount">1</span></div>
+  <div id="roomLabel">Room: <span id="roomLabelText">-</span></div>
+  <div id="matchTimer">--:--</div>
+  <div id="chatBox"></div>
+</div>
+
+<div id="results">
+  <div id="resultsBox">
+    <h2>ROUND OVER</h2>
+    <div class="winnerLine" id="winnerLine"></div>
+    <div id="resultsList"></div>
+    <div id="resultsSub">Next round starts automatically...</div>
+  </div>
+</div>
+
+<div id="deathScreen"><h2>ELIMINATED</h2><p>Respawning in <span id="respawnTimer">3</span>...</p></div>
+
+<div id="touchControls">
+  <div id="joyZone"><div id="joyBase"><div id="joyStick"></div></div></div>
+  <div id="lookZone"></div>
+  <div id="jumpBtn">JUMP</div>
+  <div id="shootBtn">FIRE</div>
+</div>
+
+<script>
+document.getElementById('sensInput').addEventListener('input', (e)=>{
+  document.getElementById('sensLabel').textContent = e.target.value;
+});
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="/game.js"></script>
+</body>
+</html>

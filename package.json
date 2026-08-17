@@ -1,0 +1,17 @@
+{
+  "name": "fps-game",
+  "version": "1.0.0",
+  "description": "Skirmish \u2014 low-poly online multiplayer FPS prototype",
+  "main": "index.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "express": "^5.2.1",
+    "ws": "^8.21.3"
+  }
+}
